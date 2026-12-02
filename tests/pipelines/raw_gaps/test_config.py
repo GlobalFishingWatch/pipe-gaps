@@ -2,7 +2,11 @@ from dataclasses import replace
 
 import pytest
 
-from pipe_gaps.pipelines.raw_gaps.table_config import GapsTableConfig, GapsLatestViewConfig
+from pipe_gaps.pipelines.raw_gaps.table_config import (
+    GapsDailyTableConfig,
+    GapsLatestViewConfig,
+    GapsTableConfig,
+)
 
 
 def test_gaps_table_config_property(base_config):
@@ -49,3 +53,27 @@ def test_bq_out_gaps_description_params(base_config):
         params["filter_not_overlapping_and_short"]
         == base_config.filter_not_overlapping_and_short
     )
+
+
+def test_daily_mode_writes_to_bq_out_gaps_itself(base_config):
+    config = replace(base_config, daily_mode=True)
+
+    assert isinstance(config.table_config, GapsDailyTableConfig)
+    assert config.table_config.table_id == config.bq_out_gaps
+    assert config.table_config.partition_field == "day"
+
+
+def test_daily_mode_schema_has_kind_and_day_and_no_required_fields(base_config):
+    schema = replace(base_config, daily_mode=True).table_config.schema
+
+    names = [f["name"] for f in schema]
+    assert "kind" in names
+    assert "day" in names
+    assert all(f["mode"] == "NULLABLE" for f in schema)
+
+
+def test_daily_mode_only_creates_the_table(base_config):
+    config = replace(base_config, daily_mode=True)
+
+    assert len(config.pre_hooks) == 1
+    assert config.post_hooks == []

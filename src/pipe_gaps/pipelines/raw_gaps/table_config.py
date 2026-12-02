@@ -94,6 +94,15 @@ class GapsTableConfig(TableConfig):
 
 
 @dataclass
+class GapsDailyTableConfig(GapsTableConfig):
+    """Table of the stateless (daily) design: complete gaps and unresolved endpoints."""
+
+    schema_file: str = "gaps_daily.json"
+    partition_field: str = "day"
+    clustering_fields: tuple = ("kind", "ssvid")
+
+
+@dataclass
 class GapsLatestViewConfig(SingleSourceViewConfig):
     suffix: str = "latest"
 

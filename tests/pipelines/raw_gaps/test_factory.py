@@ -9,6 +9,7 @@ from gfw.common.beam.transforms import (
 )
 
 from pipe_gaps.pipelines.raw_gaps.factory import RawGapsLinearDagFactory
+from pipe_gaps.pipelines.raw_gaps.transforms.detect_daily_gaps import DetectDailyGaps
 from pipe_gaps.pipelines.raw_gaps.transforms.detect_gaps import DetectGaps
 
 
@@ -110,3 +111,26 @@ def test_bigquery_reads_forward_labels_as_job_labels(base_config):
     assert len(reads) == 2
     for read in reads:
         assert read._read_from_bigquery_kwargs == {"bigquery_job_labels": labels}
+
+
+def test_daily_mode_core_property(base_config):
+    config = replace(base_config, daily_mode=True)
+    core = RawGapsLinearDagFactory(config).core
+
+    assert isinstance(core, DetectDailyGaps)
+    assert core._gap_detector._threshold_h == timedelta(hours=config.min_gap_length)
+    assert core._gap_detector.n_hours_before == timedelta(hours=config.n_hours_before)
+    assert (core._start, core._end) == (config.start_date, config.end_date)
+
+
+def test_daily_mode_reads_one_more_day_of_messages(base_config):
+    config = replace(base_config, daily_mode=True)
+
+    assert config.messages_query_end_date == config.end_date + timedelta(days=1)
+    assert base_config.messages_query_end_date == base_config.end_date
+
+
+def test_daily_mode_has_no_side_inputs(base_config):
+    config = replace(base_config, daily_mode=True, skip_open_gaps=False)
+
+    assert RawGapsLinearDagFactory(config).side_inputs is None
