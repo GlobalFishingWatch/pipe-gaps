@@ -201,7 +201,7 @@ def test_count_messages_before_gap(example_messages):
     # Pick a timestamp in middle of example messages
     off_msg = example_messages[2]
 
-    previous_msgs = detector._previous_positions(example_messages, off_msg)
+    previous_msgs = detector.previous_positions(example_messages, off_msg)
     count = detector._count_messages_before_gap(previous_msgs)
     # Counts must be integers >= 0
     for key in detector.receiver_type_keys():

@@ -176,6 +176,10 @@ class GapDetector:
     def min_gap_length(self):
         return self._threshold_h
 
+    @property
+    def n_hours_before(self):
+        return self._n_hours_before
+
     def detect(self, messages: list[dict], start_time: datetime = None) -> list[dict]:
         """Detect time gaps between position messages from a single vessel.
 
@@ -215,7 +219,7 @@ class GapDetector:
 
             gaps = list(
                 self.create_gap(
-                    start, end, previous_positions=self._previous_positions(messages, start)
+                    start, end, previous_positions=self.previous_positions(messages, start)
                 )
                 for start, end in gaps
                 if self._gap_condition(start, end)
@@ -397,7 +401,7 @@ class GapDetector:
     def _build_progress_bar(self, gaps: list, total: int) -> Generator:
         return track(gaps, total=total, description=self.PROGRESS_BAR_DESCRIPTION)
 
-    def _previous_positions(self, messages: list, off_m: dict) -> list[dict]:
+    def previous_positions(self, messages: list, off_m: dict) -> list[dict]:
         end_timestamp = off_m[self.KEY_TIMESTAMP]
         start_timestamp = end_timestamp - self._n_seconds_before
 
