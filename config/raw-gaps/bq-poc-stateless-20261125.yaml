@@ -15,7 +15,11 @@ n_hours_before: 12
 runner: dataflow
 project: world-fishing-827
 region: us-central1
-setup_file: ./setup.py
+subnetwork: regions/us-central1/subnetworks/gfw-internal-us-central1
+service_account_email: engineering-development@world-fishing-827.iam.gserviceaccount.com
+temp_location: "gs://gfw-dataflow-temp-staging-ttl-7/gaps-poc/temp"
+staging_location: "gs://gfw-dataflow-temp-staging-ttl-7/gaps-poc/staging"
+setup_file: "./setup.py"
 max_num_workers: 50
 machine_type: e2-custom-2-3072
 job_name: tom-poc-stateless-gaps-20261125
