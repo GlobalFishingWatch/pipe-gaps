@@ -1,0 +1,35 @@
+# Baseline of the stateless POC (PIPELINE-4854): the current (windowed) detection on the same
+# inputs as bq-poc-stateless-20261125.yaml, to compare outputs and cost.
+# One-day range, like the prod job, but without the open gaps side input (cost comparison only:
+# gaps closing on 2026-11-26 stay open here).
+bq_in_messages: gfw-int-ais-datalake.summarized_positions_v1.research_messages
+bq_in_segments: gfw-int-ais-datalake.summarized_positions_v1.segs_activity
+bq_out_gaps: world-fishing-827.scratch_tomas_ttl30d.gaps_baseline_1day_poc_20261125
+open_gaps_start_date: "2012-01-01"
+skip_open_gaps: true
+start_date: "2026-11-25"
+end_date: "2026-11-26"  # exclusive
+filter_good_seg: true
+min_gap_length: 4
+n_hours_before: 12
+window_period_d: 1
+
+# Apache Beam options
+runner: dataflow
+project: world-fishing-827
+region: us-central1
+subnetwork: regions/us-central1/subnetworks/gfw-internal-us-central1
+service_account_email: engineering-development@world-fishing-827.iam.gserviceaccount.com
+temp_location: "gs://gfw-dataflow-temp-staging-ttl-7/gaps-poc/temp"
+staging_location: "gs://gfw-dataflow-temp-staging-ttl-7/gaps-poc/staging"
+setup_file: "./setup.py"
+max_num_workers: 50
+machine_type: e2-custom-2-3072
+job_name: tom-poc-baseline-1day-gaps-20261125
+
+# Labels for cost tracking (label values: lowercase letters, digits, '_' and '-').
+labels:
+  environment: development
+  resource_creator: tomas-link
+  project: ais
+  stage: gaps-poc-baseline-1day
