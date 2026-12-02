@@ -15,6 +15,7 @@ ONE_DAY = timedelta(days=1)
 TAG_GAPS = "gaps"
 TAG_ENDPOINTS = "endpoints"
 
+KIND_GAP = "GAP"
 KIND_OFF = "OFF"
 KIND_ON = "ON"
 
