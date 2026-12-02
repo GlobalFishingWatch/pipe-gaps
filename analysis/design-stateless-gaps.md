@@ -13,7 +13,8 @@ after *t*. Consequences:
 * Fixing a period in the middle of history requires rerunning from there to today.
 * A full reprocess is sequential (yearly buckets chained by `depends_on_past`).
 * A bad run propagates forward (the 2026 bucket / `eval_last` incident).
-* Every run re-scans all of history for the open-gaps side input (see [Cost](#cost)).
+* Every run reads the open gaps from the versioned table for the side input: a full scan
+  before PIPELINE-4670, ~108 GB with the clustering-aware query (see [Cost](#cost)).
 
 ## Idea
 
@@ -160,7 +161,7 @@ each reprocess (zero-copy), or periodic snapshots. **Check first** that nobody q
 | | Prototype | Current v5 | Proposed |
 |---|---|---|---|
 | Daily message reads | OFF query D..D+1 + ON query D-1..D (~4 day-reads) | D-1, D (2) | D-1..D+1 in one pass (3) |
-| Daily pairing | Join of all historical OFF/ON every day, RANK (grows over time) | None, but side input that scans the whole versioned table | Step 2 over unresolved endpoints only (~20% of gaps) |
+| Daily pairing | Join of all historical OFF/ON every day, RANK (grows over time) | None, but a side input over the versioned table (clustered read since PIPELINE-4670) | Step 2 over unresolved endpoints only (~20% of gaps) |
 | Full reprocess | Days parallel, then one pairing | Sequential, `depends_on_past` chain | Parallel ranges, each read once + 2 edge days |
 | Mid-history fix | Recompute those days, next pairing picks it up | Rerun from fix to today | Recompute [a-1, b+1] + step 2 |
 | A bad run | Local | Propagates forward | Local |
@@ -177,7 +178,7 @@ and `ais_gap_events.sql.j2`.
 
 ## Cost
 
-### Measured: current v5 (BigQuery only)
+### Measured: v5 before the clustering fix (BigQuery only)
 
 From `world-fishing-827` `region-us.INFORMATION_SCHEMA.JOBS`, service account
 `executor@gfw-int-ais-v5`, last 45 days as of 2026-10-14. Jobs classified by query
@@ -203,34 +204,53 @@ Reruns of daily periods re-scan it once per day:
 * 2026-10-08: 46 runs, 2.3 TB messages + 15.4 TB side input.
 * The 08-15 -> today rerun after the 2026 bucket (~60 days): ~60 × 387 GB ≈ 23 TB.
 
+### Measured: v5 after the clustering fix (BigQuery only)
+
+PIPELINE-4670 (`483d27f`, 2026-10-16) rewrote the side-input query to read the table with
+its clustering. From the prod pipe-metrics `bigquery_jobs` table, service account
+`executor@gfw-int-ais-v5`, 2026-11-24 to 2026-11-30. A normal daily run:
+
+| Query | GB billed |
+|---|---|
+| Messages read (D-1, D) | ~48 |
+| **Open-gaps side input** | **~108** |
+| Total | **~156** |
+
+Slot-hours were not re-measured. A 60-day rerun is now ~60 × 156 GB ≈ 9.4 TB, against
+≈ 23 TB before the fix.
+
 ### Estimated: proposed
 
 | Query | GB |
 |---|---|
-| Messages read (D-1, D, D+1) | ~77 (51 × 1.5) |
+| Messages read (D-1, D, D+1) | ~72 (48 × 1.5) |
 | Step 2 full rebuild (read `gap_endpoints`) | ~50 |
-| Total | **~127** (~3x less than v5) |
+| Total | **~122** (~20% less than v5 today at ~156 GB; ~3x less than v5 before the clustering fix at ~387 GB) |
 
-A 60-day rerun: one step 1 job (~1.5–3 TB of messages) + one step 2 (~50 GB), ~10x
-less than v5, and parallel instead of sequential.
+A 60-day rerun: one step 1 job (~1.5–3 TB of messages) + one step 2 (~50 GB), about 3 TB:
+~3x less than v5 today (~9.4 TB, ~8x less than before the fix), and parallel instead of
+sequential.
 
 ### Caveats
 
 * **Dataflow not included** (not in `INFORMATION_SCHEMA`, no billing export access).
   The proposal removes the side input from worker memory but adds the 3x shuffle
   fan-out; net effect unknown without measuring.
-* **Pricing model unknown.** On-demand at $6.25/TB: v5 daily ~$2.40, proposed ~$0.80,
-  a 60-day v5 rerun ~$145. On slot reservations, compare slot-hours instead.
+* **Pricing model unknown.** On-demand at $6.25/TB: v5 daily ~$1.00 (before the fix
+  ~$2.40), proposed ~$0.75, a 60-day v5 rerun ~$59 (before the fix ~$145). On slot
+  reservations, compare slot-hours instead.
 * Proposed numbers are estimates, not measurements.
 
 ### Cheaper fix inside v5
 
-Most of the **daily** saving doesn't need the redesign: keep open gaps in a small
-separate table (~336 GB -> ~4 GB per run, estimated), or rewrite the side-input query to
-use the table's clustering (~336 -> 116 GB per run, measured; PIPELINE-4670, see
-[proposal-open-gaps-table.md](proposal-open-gaps-table.md)). That does **not** fix rerunning to the present or the sequential
-chain. So the redesign's value depends mostly on how often we reprocess (three large
-reruns in about a month as of 2026-10-14).
+Most of the **daily** saving doesn't need the redesign. The clustering-aware side-input
+query (PIPELINE-4670) is already applied in prod and measures ~108 GB per run, down from
+~336 GB (the proposal measured ~116 GB). Keeping open gaps in a small separate table
+would go further (~108 GB -> ~4 GB per run, estimated; see
+[proposal-open-gaps-table.md](proposal-open-gaps-table.md)). Neither fixes rerunning to
+the present or the sequential chain. So the redesign's value now depends almost entirely
+on how often we reprocess (three large reruns in about a month as of 2026-10-14), not on
+the daily cost.
 
 ## Sizes
 

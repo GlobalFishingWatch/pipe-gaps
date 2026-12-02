@@ -8,6 +8,7 @@ from gfw.common.beam.pipeline.dag.factory import LinearDagFactory
 
 from pipe_gaps.core import GapDetector
 from pipe_gaps.queries import MessagesQuery, OpenGapsQuery
+from pipe_gaps.pipelines.raw_gaps.transforms.detect_daily_gaps import DetectDailyGaps
 from pipe_gaps.pipelines.raw_gaps.transforms.detect_gaps import DetectGaps
 from pipe_gaps.pipelines.raw_gaps.config import RawGapsConfig
 
@@ -39,7 +40,7 @@ class RawGapsLinearDagFactory(LinearDagFactory):
                 source_messages=self.config.bq_in_messages,
                 source_segments=self.config.bq_in_segments,
                 start_date=self.config.messages_query_start_date,
-                end_date=self.config.end_date,
+                end_date=self.config.messages_query_end_date,
                 ssvids=self.config.ssvids,
                 filter_not_overlapping_and_short=self.config.filter_not_overlapping_and_short,
                 filter_good_seg=self.config.filter_good_seg,
@@ -60,6 +61,16 @@ class RawGapsLinearDagFactory(LinearDagFactory):
     @property
     def core(self):
         # Core PTransform: Detect gaps in the data.
+        if self.config.daily_mode:
+            return DetectDailyGaps(
+                gap_detector=GapDetector(
+                    threshold=self.config.min_gap_length,
+                    n_hours_before=self.config.n_hours_before,
+                    normalize_output=True,
+                ),
+                date_range=(self.config.start_date, self.config.end_date),
+            )
+
         core_ptransform = DetectGaps(
             gap_detector=GapDetector(
                 threshold=self.config.min_gap_length,
@@ -76,7 +87,8 @@ class RawGapsLinearDagFactory(LinearDagFactory):
         """Returns side inputs for the core transform (open gaps data)."""
         side_inputs = None
         if (
-            not self.config.skip_open_gaps
+            not self.config.daily_mode
+            and not self.config.skip_open_gaps
             and self.config.start_date > self.config.open_gaps_start
         ):
             side_inputs = ReadFromBigQuery.from_query(

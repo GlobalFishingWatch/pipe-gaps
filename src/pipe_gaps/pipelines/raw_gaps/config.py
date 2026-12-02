@@ -13,6 +13,7 @@ from gfw.common.config import DatePipelineConfig
 from pipe_gaps.pipelines.raw_gaps.hooks import create_segments_n_days_ahead_hook
 from pipe_gaps.pipelines.raw_gaps.table_config import (
     GapsLatestViewConfig,
+    GapsDailyTableConfig,
     GapsTableConfig,
     GapsTableDescription,
     GapsVersionedTableDescription,
@@ -47,6 +48,7 @@ class RawGapsConfig(DatePipelineConfig):
     save_json: bool = False
     work_dir: str = "workdir"
     good_seg_stabilization_days: int = 0
+    daily_mode: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -60,6 +62,17 @@ class RawGapsConfig(DatePipelineConfig):
     def messages_query_start_date(self) -> date:
         buffer_days = math.ceil(self.n_hours_before / 24)
         return self.start_date - timedelta(days=buffer_days)
+
+    @property
+    def messages_query_end_date(self) -> date:
+        """End date (exclusive) of the messages query.
+
+        In daily mode, the messages of the day after the range are needed too.
+        """
+        if self.daily_mode:
+            return self.end_date + timedelta(days=1)
+
+        return self.end_date
 
     @property
     def bq_out_gaps_versioned(self):
@@ -80,6 +93,9 @@ class RawGapsConfig(DatePipelineConfig):
     @cached_property
     def table_config(self):
         """Returns configuration for the output gaps BigQuery table."""
+        if self.daily_mode:
+            return GapsDailyTableConfig(table_id=self.bq_out_gaps)
+
         return GapsTableConfig(
             table_id=self.bq_out_gaps_versioned,
             description=GapsVersionedTableDescription(
@@ -139,6 +155,7 @@ class RawGapsConfig(DatePipelineConfig):
                 )
             )
 
+        if self.bq_out_gaps is not None and not self.daily_mode:
             pre_hooks.append(
                 delete_events_hook(
                     table_config=self.table_config,
@@ -152,7 +169,7 @@ class RawGapsConfig(DatePipelineConfig):
     @property
     def post_hooks(self):
         post_hooks = []
-        if self.bq_out_gaps is not None:
+        if self.bq_out_gaps is not None and not self.daily_mode:
             post_hooks.append(
                 create_view_hook(
                     view_config=self.view_config,
