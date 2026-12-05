@@ -179,6 +179,7 @@ def run(config: GapEventsConfig, bq_client_factory: Callable = None) -> None:
             schema=query_table_config.schema,
             description=query_table_config.description.render(),
             allow_table_recreation=True,
+            update_table_metadata=True,
         )
 
     logger.info("Done.")
