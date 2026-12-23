@@ -404,7 +404,9 @@ The name of the view is `raw_gaps_last_versions`.
 
 In order to create gap **events** ready to be published,
 we need to translate the output to the common schema defined in
-[schemas/events.json](src/pipe_gaps/assets/schemas/events.json).
+[gfw-common](https://github.com/GlobalFishingWatch/gfw-common/blob/main/src/gfw/common/assets/schemas/events.json),
+plus the gap events' own columns, in
+[schemas/gap_events.json](src/pipe_gaps/assets/schemas/gap_events.json).
 All the needed transformations are encapsulated in the query
 [queries/events.sql.j2](src/pipe_gaps/assets/queries/events.sql.j2).
 This process can be executed with the command `pipe-gaps gap-events`. See next section.
@@ -414,6 +416,8 @@ this is also the step in which gaps are classified as intentional disabling even
 It never filters out a gap event:
 it sets `intentional_disabling` and `positions_per_day_sat_reception`
 in the `event_info` of the event.
+`intentional_disabling` is also a column of the table, which is clustered on it and on `seg_id`,
+so the disabling events can be read without scanning the whole table.
 Without the flag, both fields are still present, as `null` (not classified),
 so `event_info` has the same keys either way.
 See [Definition of intentional disabling event](#definition-of-intentional-disabling-event).

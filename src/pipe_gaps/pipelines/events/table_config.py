@@ -1,10 +1,9 @@
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any
 
-from gfw.common.bigquery.table_config import TableConfig
+from gfw.common.bigquery.events import EventsTableConfig
 from gfw.common.bigquery.table_description import TableDescription
 from gfw.common.strings import collapse_paragraphs
-from pipe_gaps.assets import schemas
 from pipe_gaps.pipelines.raw_gaps.table_config import CAVEATS
 
 
@@ -23,8 +22,7 @@ until it is closed in the future when new data arrives.
 
 
 INTENTIONAL_DISABLING_SUMMARY = """\
-Gap events classified as intentional disabling (`intentional_disabling = true`
-in `event_info`): gaps likely caused by the onboard equipment being intentionally
+Gap events classified as intentional disabling (`intentional_disabling = true`): gaps likely caused by the onboard equipment being intentionally
 turned off, rather than by poor reception or malfunction.
 
 Same rows and schema as the gap events table, so these events can be read without
@@ -51,31 +49,18 @@ class IntentionalDisablingEventsTableDescription(GapEventsTableDescription):
 
 
 @dataclass
-class GapEventsTableConfig(TableConfig):
-    schema_file: str = "events.json"
-    partition_type: str = "MONTH"
-    partition_field: str = "event_start"
-    clustering_fields: tuple = ("seg_id",)
-    regions: Sequence[dict[str, Any]] = ()
-    """Region name/description rows from pipe-regions' registry (see `main.run`), used to build
+class GapEventsTableConfig(EventsTableConfig):
+    """The shared events schema plus the gap events' own columns (see ``gap_events.json``).
+
+    ``regions`` are the rows from pipe-regions' registry (see `main.run`), used to build
     ``regions_mean_position``'s fields dynamically instead of hardcoding the region list.
     """
 
-    @property
-    def schema(self) -> list[dict[str, Any]]:
-        schema = schemas.get_schema(self.schema_file)
-        for field in schema:
-            if field["name"] == "regions_mean_position":
-                field["fields"] = [
-                    {
-                        "name": region["name"],
-                        "type": "STRING",
-                        "mode": "REPEATED",
-                        "description": region["description"],
-                    }
-                    for region in self.regions
-                ]
-        return schema
+    schema_file: str = "gap_events.json"
+    partition_type: str = "MONTH"
+    partition_field: str = "event_start"
+    # intentional_disabling goes first, so reading the disabling events doesn't scan the table.
+    clustering_fields: tuple = ("intentional_disabling", "seg_id")
 
     def view_query(self) -> str | None:
         """Returns a rendered query to create a view of this table."""

@@ -193,6 +193,15 @@ def test_disabling_classification_disabled_by_default(basic_config_kwargs):
     assert "CAST(NULL AS BOOL) AS intentional_disabling" in sql
 
 
+def test_gap_events_query_exposes_intentional_disabling_as_a_column(basic_config_kwargs):
+    sql = _normalize_whitespace(_disabling_classification_query(basic_config_kwargs).render())
+
+    assert (
+        "SAFE_CAST(JSON_VALUE(event_info, '$.intentional_disabling') AS BOOL) "
+        "AS intentional_disabling" in sql
+    )
+
+
 def test_disabling_classification_requires_reception_table_when_enabled(basic_config_kwargs):
     with pytest.raises(ValueError, match="bq_in_sat_reception"):
         _disabling_classification_query(basic_config_kwargs | {"classify_disabling": True})
@@ -361,7 +370,7 @@ def test_intentional_disabling_events_query_selects_disabling_rows_from_gap_even
     sql = _normalize_whitespace(query.render())
 
     assert "FROM `project.dataset.gap_events`" in sql
-    assert "WHERE SAFE_CAST(JSON_VALUE(event_info, '$.intentional_disabling') AS BOOL)" in sql
+    assert sql.endswith("WHERE intentional_disabling")
 
 
 def test_intentional_disabling_events_not_written_by_default(basic_config_kwargs):
@@ -389,7 +398,7 @@ def test_output_tables_are_partitioned_by_event_start_month(disabling_config_kwa
         assert job_config.time_partitioning.field == "event_start"
         assert job_config.time_partitioning.type_ == "MONTH"
 
-    assert gap_events.clustering_fields == ["seg_id"]
+    assert gap_events.clustering_fields == ["intentional_disabling", "seg_id"]
     assert intentional_disabling_events.clustering_fields is None
 
 

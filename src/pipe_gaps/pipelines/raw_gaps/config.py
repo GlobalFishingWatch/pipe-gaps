@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import cached_property
 
-from gfw.common.beam.pipeline.hooks import create_table_hook, create_view_hook, delete_events_hook
+from gfw.common.beam.pipeline.hooks import ensure_table_hook, create_view_hook, delete_events_hook
 from gfw.common.bigquery.helper import BigQueryHelper
 from gfw.common.config import DatePipelineConfig
 from pipe_gaps.pipelines.raw_gaps.hooks import create_segments_n_days_ahead_hook
@@ -132,7 +132,7 @@ class RawGapsConfig(DatePipelineConfig):
 
         if self.bq_out_gaps is not None:
             pre_hooks.append(
-                create_table_hook(
+                ensure_table_hook(
                     table_config=self.table_config,
                     labels=self.labels,
                     bq_client_factory=self.bq_client_factory,

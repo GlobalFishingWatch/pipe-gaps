@@ -382,7 +382,10 @@ WITH
     # Enrich events with regions.
     SELECT
         total_events.* EXCEPT (s2_cell, geo),
-        event_with_region.regions AS regions_mean_position
+        event_with_region.regions AS regions_mean_position,
+        -- Also kept in event_info for its consumers. As a column, the table can be clustered
+        -- on it.
+        SAFE_CAST(JSON_VALUE(event_info, '$.intentional_disabling') AS BOOL) AS intentional_disabling
     FROM
         total_events
         LEFT JOIN event_with_region USING (event_id)

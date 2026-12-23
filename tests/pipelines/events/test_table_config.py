@@ -51,6 +51,13 @@ def test_gaps_table_config_schema_regions_mean_position_defaults_to_no_fields():
     assert regions_field["fields"] == []
 
 
+def test_gaps_table_config_schema_adds_its_own_columns_to_the_events_ones():
+    names = [field["name"] for field in GapEventsTableConfig(table_id="some-table").schema]
+
+    assert names[0] == "event_id"
+    assert names[-1] == "intentional_disabling"
+
+
 def test_gaps_table_config_with_description():
     table_id = "my-project.my_dataset.gaps_table"
     config = GapEventsTableConfig(
