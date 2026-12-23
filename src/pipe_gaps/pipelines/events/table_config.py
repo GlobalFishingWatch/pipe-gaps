@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from gfw.common.bigquery.events import EventsTableConfig
+from gfw.common.bigquery.table_config import EventsTableConfig
 from gfw.common.bigquery.table_description import TableDescription
 from gfw.common.strings import collapse_paragraphs
 from pipe_gaps.pipelines.raw_gaps.table_config import CAVEATS
