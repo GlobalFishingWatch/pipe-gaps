@@ -12,4 +12,4 @@ SELECT
 FROM
     `{{ source_gap_events }}`
 WHERE
-    SAFE_CAST(JSON_VALUE(event_info, '$.intentional_disabling') AS BOOL)
+    intentional_disabling

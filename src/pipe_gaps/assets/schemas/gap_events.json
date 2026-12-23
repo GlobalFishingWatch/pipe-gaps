@@ -1,0 +1,8 @@
+[
+    {
+        "name": "intentional_disabling",
+        "mode": "NULLABLE",
+        "type": "BOOLEAN",
+        "description": "Whether the gap is classified as intentional disabling. NULL means not classified, never not disabling. Same value as in event_info."
+    }
+]
