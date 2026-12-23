@@ -22,7 +22,8 @@ until it is closed in the future when new data arrives.
 
 
 INTENTIONAL_DISABLING_SUMMARY = """\
-Gap events classified as intentional disabling (`intentional_disabling = true`): gaps likely caused by the onboard equipment being intentionally
+Gap events classified as intentional disabling (`intentional_disabling = true`):
+gaps likely caused by the onboard equipment being intentionally
 turned off, rather than by poor reception or malfunction.
 
 Same rows and schema as the gap events table, so these events can be read without
